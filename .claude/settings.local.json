@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(./bin/ffmpeg.exe -hide_banner -loglevel error -y -f lavfi -i \"sine=frequency=440:duration=2\" -c:a libmp3lame -metadata title=\"Вода-огонь\" -metadata artist=\"Химера\" \"smoke/Химера — Вода-огонь.mp3\")",
+      "Bash(cmd //c \"netstat -ano | findstr LISTENING | findstr :878\")",
+      "Bash(cmd //c \"tasklist /fi \\\\\"PID eq 40756\\\\\"\")",
+      "Bash(cmd //c \"taskkill /PID 40756 /F\")",
+      "Bash(cmd //c 'tasklist /fi \"PID eq 40756\" /nh')",
+      "Bash(cmd //c 'taskkill /PID 40756 /F')",
+      "Bash(node -e ' *)",
+      "Bash(./bin/ffprobe.exe -v error -show_entries \"stream=codec_name,sample_fmt:format_tags=title,artist\" -of default=nw=1 \"smoke/out/Химера — Вода-огонь.flac\")",
+      "Bash(node --check server.js)",
+      "Bash(./bin/ffmpeg.exe -hide_banner -encoders)",
+      "Bash(./bin/ffmpeg.exe -hide_banner -h encoder=libmp3lame)",
+      "Bash(mkdir -p smoke/out)",
+      "Bash(../bin/ffmpeg.exe -hide_banner -loglevel error -y -f lavfi -i \"sine=frequency=440:duration=3\" -c:a pcm_s24le \"Химера — Зайцы.wav\")",
+      "Bash(../bin/ffmpeg.exe -hide_banner -loglevel error -y -f lavfi -i \"color=c=red:s=300x300:d=1\" -frames:v 1 cover.png)",
+      "Bash(../bin/ffmpeg.exe -hide_banner -loglevel error -y -i \"Химера — Зайцы.wav\" -i cover.png -map 0:a -map 1:v -c:v copy -disposition:v attached_pic -c:a flac -metadata title=\"Зайцы\" -metadata artist=\"Химера\" \"Химера — Зайцы.flac\")",
+      "Bash(node smoke/matrix.js)"
+    ]
+  }
+}

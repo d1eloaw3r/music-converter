@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Аудиоконвертер — MP3 / FLAC / WAV</title>
+<style>
+  :root {
+    --bg: #f7f6f3;
+    --card: #ffffff;
+    --ink: #1c1b19;
+    --ink-soft: #6b6862;
+    --ink-faint: #9a968e;
+    --line: #e4e1db;
+    --accent: #0f7b6c;
+    --accent-soft: #e6f2f0;
+    --err: #b4342a;
+    --err-soft: #fbeceb;
+    --ok: #0f7b6c;
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17181a;
+      --card: #202225;
+      --ink: #e9e7e3;
+      --ink-soft: #a3a09a;
+      --ink-faint: #77746e;
+      --line: #32353a;
+      --accent: #3fbaa5;
+      --accent-soft: #1c2f2d;
+      --err: #f0857a;
+      --err-soft: #33211f;
+      --ok: #3fbaa5;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 32px 20px 64px;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 620px; margin: 0 auto; }
+
+  h1 {
+    margin: 0 0 4px;
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .sub { margin: 0 0 24px; color: var(--ink-soft); font-size: 13.5px; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 14px;
+  }
+
+  /* ---- drop zone ---- */
+  #drop {
+    border: 1.5px dashed var(--line);
+    border-radius: var(--radius);
+    padding: 34px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+    background: var(--card);
+  }
+  #drop:hover { border-color: var(--accent); background: var(--accent-soft); }
+  #drop.over {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    border-style: solid;
+  }
+  #drop .big { font-weight: 550; font-size: 15px; margin-bottom: 4px; }
+  #drop .small { color: var(--ink-soft); font-size: 13px; }
+  .hint {
+    margin: 8px 2px 0;
+    font-size: 12.5px;
+    color: var(--ink-faint);
+    line-height: 1.45;
+  }
+
+  /* ---- segmented format switch ---- */
+  .row { display: flex; align-items: center; gap: 12px; }
+  .label { font-size: 13.5px; color: var(--ink-soft); min-width: 96px; }
+  .seg {
+    display: inline-flex;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .seg button {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--ink-soft);
+    font: inherit;
+    font-size: 13.5px;
+    padding: 6px 18px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .seg button[aria-pressed="true"] {
+    background: var(--card);
+    color: var(--ink);
+    font-weight: 550;
+    box-shadow: 0 1px 2px rgba(0,0,0,.07);
+  }
+
+  /* ---- settings ---- */
+  details { margin-top: 4px; }
+  summary {
+    cursor: pointer;
+    font-size: 13.5px;
+    color: var(--accent);
+    list-style: none;
+    padding: 6px 0;
+    user-select: none;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: "▸ "; }
+  details[open] summary::before { content: "▾ "; }
+  .settings { padding-top: 10px; display: grid; gap: 12px; }
+  select, input[type="text"] {
+    font: inherit;
+    font-size: 13.5px;
+    padding: 6px 9px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--card);
+    color: var(--ink);
+    max-width: 220px;
+  }
+  input[type="text"] { max-width: none; flex: 1; min-width: 0; }
+  .chk { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+  .note { font-size: 12.5px; color: var(--ink-faint); margin: -6px 0 0 108px; }
+  @media (max-width: 520px) { .note { margin-left: 0; } }
+
+  /* ---- buttons ---- */
+  button.btn {
+    appearance: none;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 550;
+    padding: 10px 22px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: var(--accent);
+    color: #fff;
+    cursor: pointer;
+  }
+  button.btn:disabled { opacity: .45; cursor: default; }
+  button.ghost {
+    background: transparent;
+    color: var(--ink-soft);
+    border-color: var(--line);
+    font-weight: 450;
+  }
+  button.small {
+    font-size: 13px;
+    padding: 6px 13px;
+    font-weight: 450;
+    border-radius: 7px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--ink-soft);
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .actions { display: flex; gap: 10px; align-items: center; margin-top: 4px; }
+  .grow { flex: 1; }
+
+  /* ---- file list ---- */
+  .flist { display: grid; gap: 2px; }
+  .item {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 12px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--line);
+    align-items: center;
+  }
+  .item:last-child { border-bottom: 0; }
+  .fname {
+    font-size: 13.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    direction: rtl;
+    text-align: left;
+  }
+  .fstat {
+    font-size: 12.5px;
+    color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .fstat.ok { color: var(--ok); }
+  .fstat.err { color: var(--err); }
+  .bar {
+    grid-column: 1 / -1;
+    height: 3px;
+    background: var(--line);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .bar > i {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: var(--accent);
+    border-radius: 2px;
+    transition: width .18s linear;
+  }
+  .errmsg {
+    grid-column: 1 / -1;
+    font-size: 12px;
+    color: var(--err);
+    background: var(--err-soft);
+    padding: 6px 9px;
+    border-radius: 6px;
+    word-break: break-word;
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+  .rm {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--ink-faint);
+    cursor: pointer;
+    font-size: 17px;
+    line-height: 1;
+    padding: 0 2px;
+  }
+  .rm:hover { color: var(--err); }
+
+  .banner {
+    padding: 11px 14px;
+    border-radius: 8px;
+    font-size: 13.5px;
+    margin-bottom: 14px;
+    border: 1px solid transparent;
+  }
+  .banner.bad { background: var(--err-soft); color: var(--err); border-color: currentColor; }
+  .banner.good { background: var(--accent-soft); color: var(--accent); }
+  .hidden { display: none !important; }
+  .empty { color: var(--ink-faint); font-size: 13.5px; text-align: center; padding: 6px 0; }
+  code {
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-size: .93em;
+    background: var(--bg);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>MP3 ⇄ FLAC / WAV</h1>
+  <p class="sub">Локальный конвертер. Файлы никуда не отправляются — всё считается на этом компьютере.</p>
+
+  <div id="envBad" class="banner bad hidden"></div>
+
+  <div class="card">
+    <div id="drop">
+      <div class="big">Перетащите файлы сюда</div>
+      <div class="small">или нажмите, чтобы выбрать — MP3, WAV, FLAC</div>
+    </div>
+    <p class="hint" id="dropHint">
+      Браузер не сообщает, где лежит перетащенный файл, поэтому такие файлы сохраняются
+      в папку вывода. Чтобы результат ложился рядом с исходником, выбирайте файлы кнопкой.
+    </p>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <span class="label">Формат</span>
+      <div class="seg" id="fmt">
+        <button type="button" data-v="flac" aria-pressed="false">FLAC</button>
+        <button type="button" data-v="wav" aria-pressed="true">WAV</button>
+        <button type="button" data-v="mp3" aria-pressed="false">MP3</button>
+      </div>
+    </div>
+    <p class="hint hidden" id="sameFmt"></p>
+
+    <details>
+      <summary>Настройки</summary>
+      <div class="settings">
+        <div class="row" id="bitsRow">
+          <span class="label">Разрядность</span>
+          <select id="bits">
+            <option value="16" selected>16 бит</option>
+            <option value="24">24 бита</option>
+          </select>
+        </div>
+        <div class="row" id="mp3Row">
+          <span class="label">Качество MP3</span>
+          <select id="mp3q">
+            <option value="320" selected>320 кбит/с</option>
+            <option value="v0">VBR V0 (~245 кбит/с)</option>
+            <option value="256">256 кбит/с</option>
+            <option value="192">192 кбит/с</option>
+            <option value="128">128 кбит/с</option>
+          </select>
+        </div>
+        <div class="row">
+          <span class="label">Частота</span>
+          <select id="rate">
+            <option value="" selected>как в источнике</option>
+            <option value="44100">44 100 Гц</option>
+            <option value="48000">48 000 Гц</option>
+          </select>
+        </div>
+        <p class="note" id="note"></p>
+        <div class="row" id="cmpRow">
+          <span class="label">Сжатие FLAC</span>
+          <select id="cmp">
+            <option value="0">0 — быстро</option>
+            <option value="5">5</option>
+            <option value="8" selected>8 — по умолчанию</option>
+            <option value="12">12 — очень медленно</option>
+          </select>
+        </div>
+        <div class="row">
+          <span class="label">Папка вывода</span>
+          <input type="text" id="outDir" placeholder="рядом с исходником" readonly>
+          <button type="button" class="small" id="pickDir">Выбрать…</button>
+          <button type="button" class="small" id="clearDir">Сбросить</button>
+        </div>
+        <label class="chk">
+          <input type="checkbox" id="tags" checked>
+          Переносить теги и обложку
+          <span class="hint" style="margin:0" id="tagsHint"></span>
+        </label>
+      </div>
+    </details>
+  </div>
+
+  <div class="card">
+    <div class="row" style="margin-bottom:10px">
+      <strong style="font-size:14px" class="grow">Файлы <span id="count" class="fstat"></span></strong>
+      <button type="button" class="small" id="clearAll">Очистить</button>
+    </div>
+    <div class="flist" id="list"></div>
+    <div class="empty" id="empty">Пока ничего не добавлено</div>
+  </div>
+
+  <div id="doneBanner" class="banner good hidden"></div>
+
+  <div class="actions">
+    <button type="button" class="btn" id="go" disabled>Конвертировать</button>
+    <button type="button" class="btn ghost hidden" id="stop">Стоп</button>
+    <span class="grow"></span>
+    <button type="button" class="small hidden" id="reveal">Открыть папку</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+const TOKEN = '__TOKEN__';
+
+const $ = (id) => document.getElementById(id);
+const els = {
+  drop: $('drop'), dropHint: $('dropHint'), list: $('list'), empty: $('empty'),
+  count: $('count'), go: $('go'), stop: $('stop'), reveal: $('reveal'),
+  clearAll: $('clearAll'), fmt: $('fmt'), bits: $('bits'), rate: $('rate'),
+  cmp: $('cmp'), cmpRow: $('cmpRow'), outDir: $('outDir'), pickDir: $('pickDir'),
+  clearDir: $('clearDir'), tags: $('tags'), envBad: $('envBad'), doneBanner: $('doneBanner'),
+  bitsRow: $('bitsRow'), mp3Row: $('mp3Row'), mp3q: $('mp3q'), note: $('note'),
+  sameFmt: $('sameFmt'), tagsHint: $('tagsHint'),
+};
+
+// Extensions accepted as input. Anything ffmpeg can decode would work, but a
+// short list keeps the drop zone honest about what this tool is for.
+const INPUT_RE = /\.(mp3|wav|flac)$/i;
+
+let items = [];       // {path, name, temp, status, pct, error, output}
+let format = 'wav';
+let outDir = '';
+let running = false;
+let jobId = null;
+let lastOutDir = null;
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    ...opts,
+    headers: { 'X-Token': TOKEN, ...(opts.headers || {}) },
+  });
+  const ct = res.headers.get('content-type') || '';
+  if (!ct.includes('application/json')) {
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return {};
+  }
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'HTTP ' + res.status);
+  return data;
+}
+
+function fmtSize(n) {
+  if (!n) return '';
+  const mb = n / 1048576;
+  return mb >= 1 ? mb.toFixed(1) + ' МБ' : Math.round(n / 1024) + ' КБ';
+}
+
+// ---------------------------------------------------------------- rendering
+
+function render() {
+  els.list.textContent = '';
+  els.empty.classList.toggle('hidden', items.length > 0);
+  els.count.textContent = items.length ? '· ' + items.length : '';
+  els.go.disabled = running || items.length === 0;
+  els.clearAll.disabled = running;
+
+  for (const [i, it] of items.entries()) {
+    const row = document.createElement('div');
+    row.className = 'item';
+
+    const name = document.createElement('div');
+    name.className = 'fname';
+    name.title = it.path;
+    // RTL trick keeps the tail of a long name visible; the marker stops
+    // punctuation from being reordered.
+    name.textContent = '‪' + it.name + '‬';
+    row.appendChild(name);
+
+    const right = document.createElement('div');
+    right.className = 'fstat ' + (it.status === 'done' ? 'ok' : it.status === 'error' ? 'err' : '');
+    if (it.status === 'done') right.textContent = '✓ ' + (fmtSize(it.size) || 'готово');
+    else if (it.status === 'error') right.textContent = '✕ ошибка';
+    else if (it.status === 'running') right.textContent = Math.round(it.pct || 0) + '%';
+    else if (it.status === 'upload') right.textContent = 'загрузка…';
+    else if (running) right.textContent = 'в очереди';
+    row.appendChild(right);
+
+    if (!running && it.status !== 'done') {
+      const rm = document.createElement('button');
+      rm.className = 'rm';
+      rm.type = 'button';
+      rm.title = 'Убрать';
+      rm.textContent = '×';
+      rm.onclick = () => { items.splice(i, 1); render(); };
+      right.parentNode.insertBefore(rm, right.nextSibling);
+      row.style.gridTemplateColumns = '1fr auto auto';
+    }
+
+    if (it.status === 'running') {
+      const bar = document.createElement('div');
+      bar.className = 'bar';
+      const fill = document.createElement('i');
+      fill.style.width = (it.pct || 0) + '%';
+      bar.appendChild(fill);
+      row.appendChild(bar);
+    }
+
+    if (it.status === 'error' && it.error) {
+      const msg = document.createElement('div');
+      msg.className = 'errmsg';
+      msg.textContent = it.error;
+      row.appendChild(msg);
+    }
+
+    els.list.appendChild(row);
+  }
+  syncFormatUi();
+}
+
+function addPaths(paths) {
+  const seen = new Set(items.map((i) => i.path));
+  for (const p of paths) {
+    if (seen.has(p)) continue;
+    seen.add(p);
+    items.push({ path: p, name: p.split(/[\\/]/).pop(), temp: false, status: 'idle', pct: 0 });
+  }
+  render();
+}
+
+// ---------------------------------------------------------------- input
+
+els.drop.onclick = async () => {
+  if (running) return;
+  try {
+    const { files } = await api('/api/pick-files', { method: 'POST' });
+    addPaths(files || []);
+  } catch (e) {
+    alert('Не удалось открыть диалог выбора файлов: ' + e.message);
+  }
+};
+
+els.drop.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  if (!running) els.drop.classList.add('over');
+});
+els.drop.addEventListener('dragleave', () => els.drop.classList.remove('over'));
+els.drop.addEventListener('drop', async (e) => {
+  e.preventDefault();
+  els.drop.classList.remove('over');
+  if (running) return;
+
+  const files = [...(e.dataTransfer?.files || [])];
+  const audio = files.filter((f) => INPUT_RE.test(f.name));
+  const skipped = files.length - audio.length;
+  if (skipped > 0) alert(`Пропущено файлов (поддерживаются MP3, WAV, FLAC): ${skipped}`);
+
+  for (const f of audio) {
+    const placeholder = { path: '', name: f.name, temp: true, status: 'upload', pct: 0 };
+    items.push(placeholder);
+    render();
+    try {
+      const r = await api('/api/upload', {
+        method: 'POST',
+        headers: { 'X-Filename': encodeURIComponent(f.name) },
+        body: f,
+      });
+      placeholder.path = r.path;
+      placeholder.status = 'idle';
+    } catch (err) {
+      placeholder.status = 'error';
+      placeholder.error = 'Не удалось передать файл: ' + err.message;
+    }
+    render();
+  }
+});
+
+els.clearAll.onclick = () => {
+  if (running) return;
+  items = [];
+  els.doneBanner.classList.add('hidden');
+  els.reveal.classList.add('hidden');
+  render();
+};
+
+// ---------------------------------------------------------------- settings
+
+els.fmt.onclick = (e) => {
+  const b = e.target.closest('button[data-v]');
+  if (!b) return;
+  format = b.dataset.v;
+  for (const x of els.fmt.querySelectorAll('button')) {
+    x.setAttribute('aria-pressed', String(x === b));
+  }
+  syncFormatUi();
+};
+
+// Only the settings that mean something for the chosen format are shown.
+function syncFormatUi() {
+  els.cmpRow.style.display = format === 'flac' ? '' : 'none';
+  els.mp3Row.style.display = format === 'mp3' ? '' : 'none';
+  els.bitsRow.style.display = format === 'mp3' ? 'none' : '';
+
+  els.note.textContent = format === 'mp3'
+    ? 'MP3 — формат с потерями: часть звука отбрасывается безвозвратно. '
+      + 'Перекодирование MP3 → MP3 теряет качество второй раз, а обратный путь '
+      + 'FLAC → MP3 не вернёт того, что было потеряно при первом сжатии.'
+    : 'MP3 — формат с потерями и по содержанию ниже 16 бит / 44,1 кГц. '
+      + 'Для таких источников 24 бита и апсемплинг не улучшат звук, только увеличат файл.';
+
+  els.tagsHint.textContent = format === 'wav'
+    ? '(в WAV обложка не поддерживается)'
+    : '(обложка переносится)';
+
+  // Re-encoding into the format a file is already in is almost never wanted.
+  const same = items.filter((i) => i.name && i.name.toLowerCase().endsWith('.' + format)).length;
+  els.sameFmt.classList.toggle('hidden', same === 0);
+  if (same > 0) {
+    els.sameFmt.textContent = same === items.length
+      ? `Все файлы уже в формате ${format.toUpperCase()} — будет перекодирование.`
+        + (format === 'mp3' ? ' Для MP3 это ухудшит звук.' : '')
+      : `${same} из ${items.length} файлов уже в формате ${format.toUpperCase()} — они будут перекодированы.`
+        + (format === 'mp3' ? ' Для MP3 это ухудшит звук.' : '');
+  }
+}
+syncFormatUi();
+
+els.pickDir.onclick = async () => {
+  try {
+    const { folder } = await api('/api/pick-folder', { method: 'POST' });
+    if (folder) {
+      outDir = folder;
+      els.outDir.value = folder;
+    }
+  } catch (e) {
+    alert('Не удалось открыть диалог: ' + e.message);
+  }
+};
+els.clearDir.onclick = () => { outDir = ''; els.outDir.value = ''; };
+
+// ---------------------------------------------------------------- convert
+
+async function readStream(id) {
+  const res = await fetch('/api/progress?job=' + encodeURIComponent(id), {
+    headers: { 'X-Token': TOKEN },
+  });
+  if (!res.ok || !res.body) throw new Error('Нет потока прогресса');
+
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    const frames = buf.split('\n\n');
+    buf = frames.pop() || '';
+    for (const frame of frames) {
+      const line = frame.split('\n').find((l) => l.startsWith('data: '));
+      if (!line) continue;
+      let ev;
+      try { ev = JSON.parse(line.slice(6)); } catch { continue; }
+      handleEvent(ev);
+      if (ev.type === 'all-done') return ev;
+    }
+  }
+  return { type: 'all-done' };
+}
+
+function handleEvent(ev) {
+  const it = items[ev.index];
+  if (ev.type === 'start' && it) { it.status = 'running'; it.pct = 0; }
+  else if (ev.type === 'progress' && it) { it.pct = ev.pct; }
+  else if (ev.type === 'done' && it) {
+    it.status = ev.ok ? 'done' : 'error';
+    it.pct = ev.ok ? 100 : it.pct;
+    it.error = ev.error || null;
+    it.output = ev.output || null;
+    it.size = ev.size || 0;
+    if (ev.output) lastOutDir = ev.output.replace(/[\\/][^\\/]+$/, '');
+  }
+  render();
+}
+
+els.go.onclick = async () => {
+  const ready = items.filter((i) => i.path && i.status !== 'done');
+  if (!ready.length) { alert('Нет готовых файлов для конвертации'); return; }
+
+  els.doneBanner.classList.add('hidden');
+  els.reveal.classList.add('hidden');
+  running = true;
+  els.stop.classList.remove('hidden');
+  for (const it of ready) { it.status = 'idle'; it.pct = 0; it.error = null; }
+  render();
+
+  try {
+    // Server reports progress by index into the list it received, so send
+    // the full list and keep the indexes aligned.
+    const payload = {
+      items: items.map((i) => ({ path: i.path, temp: i.temp, name: i.name })),
+      format,
+      bits: Number(els.bits.value),
+      rate: els.rate.value ? Number(els.rate.value) : null,
+      compression: Number(els.cmp.value),
+      mp3q: els.mp3q.value,
+      outDir: outDir || null,
+      tags: els.tags.checked,
+    };
+    const r = await api('/api/convert', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    jobId = r.jobId;
+    if (r.outDir) lastOutDir = r.outDir;
+
+    const final = await readStream(jobId);
+
+    const ok = items.filter((i) => i.status === 'done').length;
+    const bad = items.filter((i) => i.status === 'error').length;
+    els.doneBanner.className = 'banner ' + (bad ? 'bad' : 'good');
+    els.doneBanner.textContent = final.cancelled
+      ? `Остановлено. Готово: ${ok}, с ошибками: ${bad}.`
+      : bad
+      ? `Готово: ${ok}. С ошибками: ${bad}.`
+      : `Готово: ${ok} ${ok === 1 ? 'файл' : 'файлов'}.`;
+    els.doneBanner.classList.remove('hidden');
+    if (lastOutDir) els.reveal.classList.remove('hidden');
+  } catch (e) {
+    els.doneBanner.className = 'banner bad';
+    els.doneBanner.textContent = 'Ошибка: ' + e.message;
+    els.doneBanner.classList.remove('hidden');
+  } finally {
+    running = false;
+    jobId = null;
+    els.stop.classList.add('hidden');
+    // Temp uploads are deleted by the server once the job ends.
+    for (const it of items) if (it.temp && it.status !== 'done') it.path = '';
+    render();
+  }
+};
+
+els.stop.onclick = async () => {
+  if (!jobId) return;
+  els.stop.disabled = true;
+  try { await api('/api/cancel', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jobId }),
+  }); } catch {}
+  els.stop.disabled = false;
+};
+
+els.reveal.onclick = async () => {
+  if (!lastOutDir) return;
+  try {
+    await api('/api/reveal', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: lastOutDir }),
+    });
+  } catch (e) { alert(e.message); }
+};
+
+// ---------------------------------------------------------------- startup
+
+(async () => {
+  try {
+    const env = await api('/api/env');
+    if (!env.ffmpeg) {
+      els.envBad.innerHTML =
+        'ffmpeg не найден в папке <code>bin</code>. Запустите <code>setup.bat</code> и обновите страницу.';
+      els.envBad.classList.remove('hidden');
+      els.go.disabled = true;
+    }
+  } catch (e) {
+    els.envBad.textContent = 'Нет связи с локальным сервером: ' + e.message;
+    els.envBad.classList.remove('hidden');
+  }
+  render();
+})();
+</script>
+</body>
+</html>
